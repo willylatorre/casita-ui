@@ -31,6 +31,7 @@ struct HomeView: View {
     @State private var tab = SectionTab(rawValue: ProcessInfo.processInfo.environment["CASITA_PREVIEW_TAB"] ?? "") ?? .home
     @State private var roomID: String?
     @State private var detail: Device?
+    @State private var chat = false
     @State private var settings = false
     @State private var favoriteOnly = false
     @State private var sensorID: String?
@@ -76,6 +77,7 @@ struct HomeView: View {
             DeviceSheet(store:store,id:device.id)
                 .presentationDetents([.medium,.large]).presentationDragIndicator(.visible)
         }
+        .sheet(isPresented:$chat) { ChatView(store:store).id(store.session) }
         .sheet(isPresented:$settings) { ConnectionView(store:store) }
         .task(id:"\(store.session)-\(phase == .active)") {
             if phase == .active { await store.listen() }
@@ -90,6 +92,10 @@ struct HomeView: View {
             Text(tab == .home ? "Casita" : tab.rawValue)
                 .font(.system(size:35,weight:.regular)).tracking(-1.4)
             Spacer()
+            Button { chat = true } label: {
+                Image(systemName:"bubble.left").font(.system(size:19, weight:.regular))
+                    .frame(width:44,height:44).contentShape(Rectangle())
+            }.accessibilityLabel("Ask Casita")
             if tab == .routines && store.canAutomate {
                 Button { newRule = true } label: { Image(systemName:"plus").frame(width:46,height:46).background(Color.mint,in:Circle()) }
                     .accessibilityLabel("Add routine")
@@ -185,12 +191,14 @@ struct HomeView: View {
                         Text(item.rawValue).font(.caption2.weight(.medium)).minimumScaleFactor(0.75).lineLimit(1)
                     }.frame(maxWidth:.infinity).padding(.vertical,10)
                         .foregroundStyle(tab == item ? Color.pine : Color.quiet)
-                        .fontWeight(tab == item ? .semibold : .regular)
+                        .background(tab == item ? Color.mint : Color.clear,in:Capsule())
                         .contentShape(Rectangle())
                 }.accessibilityAddTraits(tab == item ? .isSelected : [])
             }
-        }.padding(.horizontal,12).padding(.top,4).background(.regularMaterial)
-            .overlay(alignment:.top) { Divider() }
+        }.padding(5).background(.regularMaterial,in:Capsule())
+            .overlay { Capsule().stroke(.white.opacity(0.8),lineWidth:1) }
+            .shadow(color:.black.opacity(0.09),radius:14,y:5)
+            .padding(.horizontal,18).padding(.vertical,6)
     }
 }
 struct DeviceTile: View {

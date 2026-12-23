@@ -11,7 +11,8 @@ Install Xcode and XcodeGen. Run `xcodegen generate`, open `Casita.xcodeproj`, se
 - **Home** shows room readings and device states. Tap a room to filter, a switch for power, or the device name for details and favorites. All rooms shows the living room and bedroom readings side by side. Tap a temperature for trends.
 - **Rooms** opens a room on the dashboard. **Trends** switches between temperature and humidity with 24-hour and 7-day charts. Demo charts are synthetic.
 - **Routines** previews rules in the offline demo. Connect the backend simulator to execute daily UTC schedules and Celsius thresholds. This editor supports power actions only. Rules reset with the simulator.
-- **Nerd** is optional. Use the sliders button on Home and enable Nerd on this iPhone. The coffee counter records manual timestamps in app preferences, independent of gateway sessions. Hiding the tab leaves the log intact. It is a display preference, not an access restriction. No coffee machine commands or automatic telemetry are connected. The gateway panel loads diagnostics from /v1/status.
+- **Nerd** is an optional tab for gateway diagnostics from /v1/status. Use the sliders on Home to enable it on this iPhone. This is a display preference.
+- **Ask Casita** opens from the speech bubble. Connect to a gateway configured with OPENAI_API_KEY and OPENAI_MODEL. Each send shares your message, up to six recent messages and current device names, rooms, identifiers and states with OpenAI through the gateway. The transcript lives in memory until dismissal. Review light and switch changes before applying. Commands run sequentially and stop at the first error.
 
 ## Connect
 
@@ -23,7 +24,7 @@ flowchart LR
     Phone <-->|Home catalog, SSE, commands, history| Gateway[Casita gateway]
     Gateway --> Sim[Virtual home]
     Gateway --> HA[Home Assistant]
-    Phone --> Log[Local coffee log]
+    Gateway -.->|Optional questions and plans| AI[OpenAI Responses API]
 ```
 
 The dashboard uses the gateway's capability catalog. Only the simulator exposes the additional media and color actions. Camera tiles show availability. Video streaming, push notifications, TestFlight distribution and hardware validation remain future work.

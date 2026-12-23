@@ -5,7 +5,7 @@ struct ConnectionView: View {
     let store: Household
     @Environment(\.dismiss) private var dismiss
     @AppStorage("showNerd") private var showNerd = false
-    @AppStorage("gatewayURL") private var address = "http://localhost:3000"
+    @AppStorage("gatewayURL") private var address = "https://casa.adrianlatorre.com"
     @State private var token = ""
     @State private var busy = false
     @State private var issue: String?
@@ -14,7 +14,7 @@ struct ConnectionView: View {
             Form {
                 Section("On this iPhone") {
                     Toggle(isOn:$showNerd) { Label("Nerd",systemImage:"eyeglasses") }
-                    Text("Coffee log and gateway diagnostics").font(.footnote).foregroundStyle(.secondary)
+                    Text("Gateway diagnostics").font(.footnote).foregroundStyle(.secondary)
                 }
                 Section {
                     TextField("Gateway URL",text:$address).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
