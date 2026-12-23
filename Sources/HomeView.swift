@@ -33,6 +33,7 @@ struct HomeView: View {
     @State private var detail: Device?
     @State private var chat = false
     @State private var settings = false
+    @State private var manageHome = ProcessInfo.processInfo.environment["CASITA_PREVIEW_TAB"] == "Manage"
     @State private var favoriteOnly = false
     @State private var sensorID: String?
     @State private var newRule = false
@@ -80,6 +81,7 @@ struct HomeView: View {
         }
         .sheet(isPresented:$chat) { ChatView(store:store).id(store.session) }
         .sheet(isPresented:$settings) { ConnectionView(store:store) }
+        .sheet(isPresented:$manageHome) { ManageHomeView(store:store).id(store.session) }
         .task(id:phase == .active) {
             if phase == .active { await store.restoreSavedConnection() }
         }
@@ -164,6 +166,14 @@ struct HomeView: View {
     }
     private var rooms: some View {
         VStack(spacing:12) {
+            Button { manageHome = true } label: {
+                HStack {
+                    Label("Manage home",systemImage:"slider.horizontal.3")
+                        .font(.subheadline.weight(.medium))
+                    Spacer()
+                    Image(systemName:"chevron.right").font(.caption)
+                }.foregroundStyle(Color.pine).panel()
+            }.disabled(store.connecting)
             ForEach(store.home.rooms) { room in
                 let items = store.home.devices.filter { $0.roomId == room.id }
                 Button { roomID = room.id; favoriteOnly = false; tab = .home } label: {

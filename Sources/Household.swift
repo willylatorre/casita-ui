@@ -38,6 +38,7 @@ extension Catalog {
     private var revision = 0
     private let vault = CredentialVault()
     private(set) var connecting = false
+    private(set) var metadataBusy = false
     private(set) var savedAddress: String?
     private(set) var hasSavedConnection = false
     var demo: Bool { api == nil }
@@ -158,6 +159,74 @@ extension Catalog {
             delay = min(30,delay * 2)
         }
     }
+    private func checkedName(_ name: String, allowEmpty: Bool) throws -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (allowEmpty || !trimmed.isEmpty), trimmed.utf16.count <= 80 else {
+            throw APIError(allowEmpty ? "Use at most 80 characters." : "Enter a room name of 1–80 characters.")
+        }
+        return trimmed
+    }
+
+    func saveRoom(id: String, name: String) async throws {
+        guard !connecting, !metadataBusy else { throw APIError("Another update is in progress.") }
+        let name = try checkedName(name, allowEmpty: false)
+        guard id.range(of: #"^[a-z][a-z0-9_-]{0,31}$"#, options: .regularExpression) != nil else {
+            throw APIError("Invalid room identifier.")
+        }
+        guard home.rooms.contains(where: { $0.id == id }) || home.rooms.count < 64 else {
+            throw APIError("The household has reached its room limit.")
+        }
+        let key = session
+        metadataBusy = true
+        defer { metadataBusy = false }
+        if let api {
+            _ = try await api.send(api.request("rooms/\(id)", method: "PUT", body: ["name": name]))
+        }
+        guard key == session else { throw APIError("The gateway changed while saving.") }
+        let room = Room(id: id, name: name)
+        if let index = home.rooms.firstIndex(where: { $0.id == id }) {
+            home.rooms[index] = room
+        } else {
+            home.rooms.append(room)
+        }
+        // An older catalog request must not overwrite a successful metadata change.
+        revision += 1
+        await refresh()
+    }
+
+    func saveDevicePreferences(id: String, name: String, roomID: String?) async throws {
+        guard !connecting, !metadataBusy, !busy.contains(id) else {
+            throw APIError("Another update is in progress.")
+        }
+        let name = try checkedName(name, allowEmpty: true)
+        guard device(id) != nil else { throw APIError("Device no longer exists.") }
+        if let roomID, !home.rooms.contains(where: { $0.id == roomID }) {
+            throw APIError("Room no longer exists.")
+        }
+        let key = session
+        metadataBusy = true
+        busy.insert(id)
+        defer {
+            metadataBusy = false
+            if key == session { busy.remove(id) }
+        }
+        if let api {
+            let body: [String: Any] = [
+                "name": name.isEmpty ? NSNull() as Any : name,
+                "roomId": roomID.map { $0 as Any } ?? NSNull()
+            ]
+            _ = try await api.send(api.request("devices/\(id)/preferences", method: "PATCH", body: body))
+        }
+        guard key == session else { throw APIError("The gateway changed while saving.") }
+        // Merge only metadata into the current device, preserving incoming SSE state.
+        if let index = home.devices.firstIndex(where: { $0.id == id }) {
+            home.devices[index].displayName = name.isEmpty ? nil : name
+            home.devices[index].roomId = roomID
+        }
+        revision += 1
+        await refresh()
+    }
+
     func update(_ d: Device, _ body: [String:Any], preferences: Bool = false) async {
         guard !busy.contains(d.id) else { return }
         let key = session

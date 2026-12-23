@@ -4,12 +4,12 @@ Light SwiftUI interface for [casita-be](https://github.com/willylatorre/casita-b
 
 ## Run on a Mac
 
-Install Xcode and XcodeGen. Run `xcodegen generate`, open `Casita.xcodeproj`, select the Casita scheme and choose an iPhone simulator. For a physical phone, select a development team and a unique bundle identifier. GitHub Actions builds the simulator target without signing, launches the demo, runs Keychain lifecycle tests, and uploads dashboard screenshots and build/test logs.
+Install Xcode and XcodeGen. Run `xcodegen generate`, open `Casita.xcodeproj`, select the Casita scheme and choose an iPhone simulator. For a physical phone, select a development team and a unique bundle identifier. GitHub Actions builds the simulator target without signing, launches the demo, runs Keychain and home metadata lifecycle tests, and uploads dashboard screenshots and build/test logs.
 
 ## Explore
 
 - **Home** shows room readings and device states. Tap a room to filter, a switch for power, or the device name for details and favorites. All rooms shows the living room and bedroom readings side by side. Tap a temperature for trends.
-- **Rooms** opens a room on the dashboard. **Trends** switches between temperature and humidity with 24-hour and 7-day charts. Demo charts are synthetic.
+- **Rooms** opens a room on the dashboard. Tap Manage home to create or rename rooms, find devices (including unassigned devices and sensors), change their display names, or assign/unassign them. Device details also offer Edit name and room. Metadata uses the gateway's persistent registry and is shared by household members; favorites remain per user. Pull to refresh to see changes made on another phone. The offline demo keeps edits only in memory. Room deletion is not exposed. **Trends** switches between temperature and humidity with 24-hour and 7-day charts. Demo charts are synthetic.
 - **Routines** previews rules in the offline demo. Connect the backend simulator to execute daily UTC schedules and Celsius thresholds. This editor supports power actions only. Rules reset with the simulator.
 - **Nerd** is an optional tab for gateway diagnostics from /v1/status. Use the sliders on Home to enable it on this iPhone. This is a display preference.
 - **Ask Casita** opens from the speech bubble. Connect to a gateway configured with OPENAI_API_KEY and OPENAI_MODEL. Each send shares your message, up to six recent messages and current device names, rooms, identifiers and states with OpenAI through the gateway. The transcript lives in memory until dismissal. Review light and switch changes before applying. Commands run sequentially and stop at the first error.

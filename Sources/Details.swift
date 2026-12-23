@@ -54,6 +54,7 @@ struct DeviceSheet: View {
     let store: Household
     let id: String
     @State private var level = 50.0
+    @State private var editMetadata = false
     @State private var editing = false
     @Environment(\.dismiss) private var dismiss
     var body: some View {
@@ -115,11 +116,21 @@ struct DeviceSheet: View {
                         if d.kind == "climate" && d.available && d.capabilities?.contains("climate") == true {
                             ClimateControls(store:store,device:d)
                         }
+                        Button { editMetadata = true } label: {
+                            Label("Edit name and room",systemImage:"pencil").frame(maxWidth:.infinity)
+                        }.buttonStyle(.bordered)
                         if let error = store.error { Text(error).font(.footnote).foregroundStyle(.red) }
                     }.padding(24).disabled(store.busy.contains(id))
                 }.background(Color.paper).toolbar { Button("Done") { dismiss() } }
             }
         }.tint(.pine)
+            .sheet(isPresented:$editMetadata) {
+                NavigationStack {
+                    if let device = store.device(id) {
+                        DeviceMetadataEditor(store:store,device:device)
+                    }
+                }.tint(.pine).id(store.session)
+            }
     }
 }
 struct TrendsView: View {
