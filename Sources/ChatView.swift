@@ -6,7 +6,7 @@ private struct ChatLine: Identifiable {
     let text: String
 }
 
-private struct ChatReply: Decodable {
+struct ChatReply: Decodable {
     struct Change: Decodable, Identifiable {
         let id: String
         let on: Bool
@@ -32,6 +32,8 @@ struct ChatView: View {
     @State private var draft = ""
     @State private var plan: [ChatReply.Change] = []
     @State private var busy = false
+    @State private var generation: Task<Void,Never>?
+    @State private var preview = ""
     @State private var issue: String?
     @State private var expires = Date.distantPast
 
@@ -39,6 +41,7 @@ struct ChatView: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment:.leading,spacing:18) {
                     Text(store.demo ? "Connect a gateway in Settings to use chat." :
@@ -56,31 +59,47 @@ struct ChatView: View {
                             .background(mine ? Color.mint : Color.clear,in:RoundedRectangle(cornerRadius:18))
                             .frame(maxWidth:.infinity,alignment:mine ? .trailing : .leading)
                     }
+                    if !preview.isEmpty {
+                        Text(preview).frame(maxWidth:.infinity,alignment:.leading)
+                            .accessibilityLabel("Generating response")
+                    }
                     if !plan.isEmpty { review }
-                    if busy { ProgressView() }
+                    if busy && preview.isEmpty { ProgressView() }
                     if let issue { Text(issue).foregroundStyle(.red).font(.footnote) }
+                    Color.clear.frame(height:1).id("chat-bottom")
                 }.padding(20)
             }
             .defaultScrollAnchor(messages.isEmpty ? .top : .bottom)
             .scrollDismissesKeyboard(.interactively)
+            .onChange(of:preview) { _,_ in proxy.scrollTo("chat-bottom",anchor:.bottom) }
+            .onChange(of:messages.last?.id) { _,_ in proxy.scrollTo("chat-bottom",anchor:.bottom) }
+            .onChange(of:plan.isEmpty) { _,_ in proxy.scrollTo("chat-bottom",anchor:.bottom) }
+            }
             .background(Color.paper)
             .navigationTitle("Ask Casita").navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { dismiss() }.disabled(busy) }
             .safeAreaInset(edge:.bottom) {
                 if plan.isEmpty && !store.demo {
                     HStack {
-                        TextField("Ask about your home",text:$draft,axis:.vertical).lineLimit(1...5)
+                        TextField("Ask about your home",text:$draft,axis:.vertical).lineLimit(1...5).disabled(busy)
                             .onChange(of:draft) { _,value in
                                 if value.utf16.count > 1200 { draft = String(decoding:value.utf16.prefix(1200),as:UTF16.self) }
                             }
-                        Button { send() } label: {
-                            Image(systemName:"arrow.up.circle.fill").font(.title).frame(width:44,height:44)
-                        }.accessibilityLabel("Send").disabled(prompt.isEmpty || busy)
+                        if let generation {
+                            Button { generation.cancel() } label: {
+                                Image(systemName:"stop.circle.fill").font(.title).frame(width:44,height:44)
+                            }.accessibilityLabel("Stop response")
+                        } else {
+                            Button { send() } label: {
+                                Image(systemName:"arrow.up.circle.fill").font(.title).frame(width:44,height:44)
+                            }.accessibilityLabel("Send").disabled(prompt.isEmpty || busy)
+                        }
                     }.padding(.leading,16).padding(.trailing,4).padding(.vertical,4)
                         .background(.white,in:RoundedRectangle(cornerRadius:26)).padding()
                 }
             }
         }.tint(.pine).interactiveDismissDisabled(busy)
+            .onDisappear { generation?.cancel() }
     }
 
     private var review: some View {
@@ -112,25 +131,37 @@ struct ChatView: View {
     private func send() {
         guard !busy, let api = store.api, !prompt.isEmpty, plan.isEmpty else { return }
         let history = messages.suffix(6).map { ["role":$0.role,"text":$0.text] }
-        var request = api.request("chat",method:"POST",body:["message":prompt,"history":history])
-        request.timeoutInterval = 30
-        append(prompt,role:"user")
+        let question = prompt
+        let session = store.session
+        append(question,role:"user")
         draft = ""
         issue = nil
+        preview = ""
         busy = true
-        Task { @MainActor in
-            defer { busy = false }
+        generation = Task { @MainActor in
+            defer { busy = false; generation = nil; preview = "" }
             do {
-                let reply = try JSONDecoder().decode(ChatReply.self,from:await api.send(request))
+                let reply = try await api.chat(message:question,history:history) { answer in
+                    if session == store.session && !Task.isCancelled { preview = answer }
+                }
+                try Task.checkCancellation()
+                guard session == store.session else { throw CancellationError() }
                 let actions = reply.actions
-                guard actions.count <= 8, Set(actions.map(\.id)).count == actions.count,
+                guard !reply.answer.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,
+                      reply.answer.utf16.count <= 1200,
+                      actions.count <= 8, Set(actions.map(\.id)).count == actions.count,
                       actions.allSatisfy({ $0.allowed(store.device($0.id)) }) else {
-                    throw APIError("Device capabilities changed. Ask again.")
+                    throw APIError("Invalid reply or device capabilities changed. Ask again.")
                 }
                 append(reply.answer)
                 plan = actions
                 expires = Date().addingTimeInterval(120)
-            } catch { issue = error.localizedDescription }
+            } catch {
+                // A partial answer must never enter history or become a plan.
+                if messages.last?.role == "user" { messages.removeLast() }
+                if draft.isEmpty { draft = question }
+                issue = Task.isCancelled || error is CancellationError ? "Response stopped." : error.localizedDescription
+            }
         }
     }
 

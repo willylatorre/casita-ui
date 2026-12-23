@@ -1,5 +1,5 @@
 name: iOS
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
@@ -30,7 +30,7 @@ jobs:
             sleep 3
             xcrun simctl io "$ID" screenshot "$tab.png"
           done
-      - name: Test credential and home metadata lifecycle
+      - name: Test credentials, metadata and chat stream parsing
         run: |
           set -o pipefail
           ID=$(xcrun simctl list devices booted -j | python3 -c 'import sys,json; print(next(d["udid"] for group in json.load(sys.stdin)["devices"].values() for d in group if d["name"].startswith("iPhone")))')
