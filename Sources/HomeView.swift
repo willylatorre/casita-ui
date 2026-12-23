@@ -28,7 +28,7 @@ struct HomeView: View {
     @AppStorage("showNerd") private var showNerd = false
     @State private var store = Household()
     @Environment(\.scenePhase) private var phase
-    @State private var tab = SectionTab.home
+    @State private var tab = SectionTab(rawValue: ProcessInfo.processInfo.environment["CASITA_PREVIEW_TAB"] ?? "") ?? .home
     @State private var roomID: String?
     @State private var detail: Device?
     @State private var settings = false
@@ -37,9 +37,10 @@ struct HomeView: View {
     @State private var newRule = false
     @Environment(\.dynamicTypeSize) private var typeSize
     private var devices: [Device] {
+        let hasClimate = sensor != nil
         let visible = store.home.devices.filter { d in
             (!favoriteOnly || d.favorite == true) && (roomID == nil || d.roomId == roomID) &&
-            (!["temperature","humidity","battery"].contains(d.kind) || favoriteOnly)
+            (!["temperature","humidity","battery"].contains(d.kind) || favoriteOnly || roomID != nil || !hasClimate)
         }
         return visible.filter { $0.favorite == true } + visible.filter { $0.favorite != true }
     }

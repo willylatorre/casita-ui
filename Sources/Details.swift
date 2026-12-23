@@ -102,6 +102,9 @@ struct DeviceSheet: View {
                                 }.buttonStyle(.borderedProminent)
                             }
                         }
+                        if d.kind == "climate" && d.available && d.capabilities?.contains("climate") == true {
+                            ClimateControls(store:store,device:d)
+                        }
                         if let error = store.error { Text(error).font(.footnote).foregroundStyle(.red) }
                     }.padding(24).disabled(store.busy.contains(id))
                 }.background(Color.paper).toolbar { Button("Done") { dismiss() } }
@@ -165,4 +168,33 @@ struct TrendsView: View {
         } else { ContentUnavailableView("No sensors",systemImage:"thermometer.medium") }
     }
     func formatted(_ value:Double?) -> String { (value ?? 0).formatted(.number.precision(.fractionLength(1))) + (current?.unit ?? "") }
+}
+
+struct ClimateControls: View {
+    let store: Household
+    let device: Device
+    @State private var temperature = 23.0
+    @State private var mode = "cool"
+    @State private var fan = "auto"
+    var body: some View {
+        VStack(spacing:16) {
+            Stepper("Target \(temperature.formatted())°C",value:$temperature,in:16...30)
+            HStack {
+                Picker("Mode",selection:$mode) {
+                    ForEach(["cool","dry","fan"],id:\.self) { Text($0.capitalized).tag($0) }
+                }
+                Spacer()
+                Picker("Fan",selection:$fan) {
+                    ForEach(["auto","low","medium","high"],id:\.self) { Text($0.capitalized).tag($0) }
+                }
+            }
+            Button("Apply changes") {
+                Task { await store.update(device,["type":"climate","targetC":temperature,"mode":mode,"fan":fan]) }
+            }.buttonStyle(.borderedProminent)
+        }.panel().onAppear {
+            temperature = device.targetC ?? 23
+            mode = device.mode ?? "cool"
+            fan = device.fan ?? "auto"
+        }
+    }
 }

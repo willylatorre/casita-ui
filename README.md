@@ -1,68 +1,29 @@
-# casita-ui
+# Casita for iPhone
 
-Native SwiftUI iPhone prototype (iOS 17+). Backend: https://github.com/willylatorre/casita-be.
+Light SwiftUI interface for [casita-be](https://github.com/willylatorre/casita-be), targeting iOS 17+. Warm off-white surfaces, pastel sage selections, dark green controls and system fonts. Built-in demo data lets you explore the house without a gateway.
 
-## How the app connects to your home
+## Run on a Mac
 
-The SwiftUI app talks to the Casita API, not directly to individual smart-home products. Home Assistant provides the hardware integrations behind the gateway.
+Install Xcode and XcodeGen. Run `xcodegen generate`, open `Casita.xcodeproj`, select the Casita scheme and choose an iPhone simulator. For a physical phone, select a development team and a unique bundle identifier. GitHub Actions builds the simulator target without signing, launches the demo, and uploads a dashboard screenshot.
 
-```mermaid
-flowchart TD
-    subgraph Phones["Household iPhones"]
-        A["Casita - iPhone 1"]
-        B["Casita - iPhone 2"]
-    end
-    A -->|Authenticated API| G["Casita gateway"]
-    B -->|Authenticated API| G
-    subgraph Home["Home network - Raspberry Pi 5 planned"]
-        G --> HA["Home Assistant"]
-        HA <-->|LAN| Lights["Hue lights and Kasa plugs"]
-        M1["SwitchBot Meter Plus - Living room"] -->|BLE| HA
-        M2["SwitchBot Meter Plus - Bedroom"] -->|BLE| HA
-    end
-    A -.->|Future HTTPS| Cloud["Hetzner cloud API - planned"]
-    B -.->|Future HTTPS| Cloud
-    Cloud -.->|Future private synchronization| G
-```
+## Explore
 
-The gateway API exists in [casita-be](https://github.com/willylatorre/casita-be); the Pi installation, cloud relay and individual household accounts are not yet implemented or verified. The current client uses a shared, session-only bearer token. Use an encrypted private connection or HTTPS for remote access.
+- **Home** shows room readings and device states. Tap a room to filter, a switch for power, or the device name for details and favorites. The climate arc depicts a room reading over a 10–30 °C range. Its endpoints clamp visually while the number shows the measurement.
+- **Rooms** opens a room on the dashboard. **Trends** switches between temperature and humidity with 24-hour and 7-day charts. Demo charts are synthetic.
+- **Routines** previews rules in the offline demo. Connect the backend simulator to execute daily UTC schedules and Celsius thresholds. This editor supports power actions only. Rules reset with the simulator.
+- **Nerd** is optional. Use the sliders button on Home and enable Nerd on this iPhone. The coffee counter records manual timestamps in app preferences, independent of gateway sessions. Hiding the tab leaves the log intact. It is a display preference, not an access restriction. No coffee machine commands or automatic telemetry are connected. The gateway panel loads diagnostics from /v1/status.
 
-### Current client data flow
+## Connect
 
-```mermaid
-sequenceDiagram
-    actor User
-    participant UI as SwiftUI prototype
-    participant API as Casita API
-    User->>UI: Enter gateway URL and token
-    UI->>API: GET /v1/devices
-    API-->>UI: Light states
-    UI-->>User: Show lights
-    User->>UI: Toggle light
-    UI->>API: POST /v1/devices/:id/control
-    API-->>UI: Command accepted
-    UI->>API: GET /v1/devices
-    API-->>UI: Latest light states
-    UI-->>User: Refresh displayed state
-```
-
-### Develop without the Pi
+Start the backend with DEVICE_MODE=simulator for the virtual household. Open Settings from Home and enter the gateway URL and your individual bearer token. Use http://localhost:3000 on the iOS simulator with a Mac-hosted gateway, or a private HTTPS endpoint on a phone. Unencrypted HTTP is limited to loopback and .local development hosts. The URL persists. The token stays in memory. Disconnect to restore the offline demo.
 
 ```mermaid
 flowchart LR
-    Xcode["Xcode / iOS simulator"] -->|Gateway URL + token| API["casita-be on Mac"]
-    API --> Mock["Mock devices"]
+    Phone[Casita SwiftUI] --> Demo[Offline fixtures]
+    Phone <-->|Home catalog, SSE, commands, history| Gateway[Casita gateway]
+    Gateway --> Sim[Virtual home]
+    Gateway --> HA[Home Assistant]
+    Phone --> Log[Local coffee log]
 ```
 
-The backend also exposes temperature, humidity, switches and server-sent events. The current client only consumes the light API; those additional capabilities will be connected in a later engineering milestone. Visual design is intentionally deferred until the dedicated UI design session.
-
-## Run
-Install Xcode and XcodeGen on macOS (brew install xcodegen), then run xcodegen generate and open Casita.xcodeproj. Select your development team in Signing & Capabilities and run on a simulator or iPhone. Change the bundle identifier if necessary.
-
-Start casita-be in mock mode. In the app, open Settings, enter the gateway URL and CASITA_TOKEN, and tap Connect. For local HTTP development use a resolvable .local hostname; for remote access use HTTPS. The token is intentionally session-only until Keychain storage is implemented.
-
-## Implemented
-Device list, availability, light toggle, pull-to-refresh, gateway settings, basic errors.
-
-## Not yet implemented
-Persistent secure credentials, brightness control UI, live events, room grouping, notifications, widgets, TestFlight, and real-device testing. Xcode build has not been verified.
+The dashboard uses the gateway's capability catalog. Only the simulator exposes the additional media and color actions. Camera tiles show availability. Video streaming, push notifications, TestFlight distribution and hardware validation remain future work.

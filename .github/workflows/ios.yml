@@ -24,7 +24,13 @@ jobs:
           sleep 6
           xcrun simctl io "$ID" screenshot Casita.png
           xcrun simctl spawn "$ID" launchctl list | grep com.casita.home
+          xcrun simctl spawn "$ID" defaults write com.casita.home showNerd -bool YES
+          for tab in Rooms Trends Nerd; do
+            SIMCTL_CHILD_CASITA_PREVIEW_TAB="$tab" xcrun simctl launch --terminate-running-process "$ID" com.casita.home
+            sleep 3
+            xcrun simctl io "$ID" screenshot "$tab.png"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: Casita-iPhone
-          path: Casita.png
+          path: '*.png'

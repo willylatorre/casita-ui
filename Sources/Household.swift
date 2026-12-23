@@ -74,6 +74,28 @@ extension Catalog {
             error = nil
         } catch { if key == session && !Task.isCancelled { self.error = error.localizedDescription } }
     }
+    // The stream carries state only. Preserve room, name and favorite metadata
+    // until a registry change or an explicit catalog refresh.
+    private func applySnapshot(_ line: String) async {
+        struct Snapshot: Decodable { let devices: [Device] }
+        guard let snapshot = try? JSONDecoder().decode(Snapshot.self, from: Data(line.dropFirst(5).utf8)),
+              snapshot.devices.count == home.devices.count else { await refresh(); return }
+        var states: [String:Device] = [:]
+        for device in snapshot.devices { states[device.id] = device }
+        var merged = home.devices
+        for index in merged.indices {
+            let old = merged[index]
+            guard var next = states[old.id], next.kind == old.kind else { await refresh(); return }
+            next.favorite = old.favorite
+            next.displayName = old.displayName
+            next.roomId = old.roomId
+            next.simulated = old.simulated
+            next.capabilities = old.capabilities
+            merged[index] = next
+        }
+        if merged != home.devices { home.devices = merged }
+        error = nil
+    }
     func listen() async {
         guard let api else { return }
         let key = session
@@ -90,7 +112,7 @@ extension Catalog {
                     if line.hasPrefix("event:") { event = String(line.dropFirst(6)).trimmingCharacters(in:.whitespaces) }
                     if line.hasPrefix("data:") {
                         if event == "gateway_error" { error = "Gateway offline. Showing the last update." }
-                        if event == "devices" { delay = 1; await refresh() }
+                        if event == "devices" { delay = 1; await applySnapshot(line) }
                     }
                 }
             } catch { if key == session && !Task.isCancelled { self.error = "Connection interrupted. Retrying…" } }
@@ -118,6 +140,9 @@ extension Catalog {
             if let b = body["brightness"] as? Int { item.brightness = b }
             if let favorite = body["favorite"] as? Bool { item.favorite = favorite }
             if let playing = body["playing"] as? Bool { item.playing = playing }
+            if let target = body["targetC"] as? Double {
+                item.targetC = target; item.mode = body["mode"] as? String; item.fan = body["fan"] as? String
+            }
             if let color = body["hex"] as? String { item.color = color }
             home.devices[i] = item
         }
