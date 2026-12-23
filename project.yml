@@ -24,6 +24,17 @@ targets:
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
 
+  CasitaTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: Casita
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.casita.home.tests
+        GENERATE_INFOPLIST_FILE: YES
+
 schemes:
   Casita:
     build:
@@ -31,3 +42,6 @@ schemes:
         Casita: all
     run:
       config: Debug
+    test:
+      targets:
+        - CasitaTests

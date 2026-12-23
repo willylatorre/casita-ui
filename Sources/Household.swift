@@ -36,15 +36,30 @@ extension Catalog {
     var session = UUID()
     private(set) var api: CasitaAPI?
     private var revision = 0
+    private let vault = CredentialVault()
+    private(set) var connecting = false
+    private(set) var savedAddress: String?
+    private(set) var hasSavedConnection = false
     var demo: Bool { api == nil }
     var canAutomate: Bool { demo || mode == "simulator" }
     var temperatures: [Device] { home.devices.filter { $0.kind == "temperature" } }
     func device(_ id: String) -> Device? { home.devices.first { $0.id == id } }
     func room(_ id: String?) -> String { home.rooms.first { $0.id == id }?.name ?? "Unassigned" }
     func connect(_ address: String, _ token: String) async throws {
-        let client = try CasitaAPI(address,token:token)
+        guard !connecting else { throw APIError("Connection in progress.") }
+        connecting = true
+        defer { connecting = false }
+        let credentials = GatewayCredentials(address: address.trimmingCharacters(in: .whitespacesAndNewlines),
+                                             token: token.trimmingCharacters(in: .whitespacesAndNewlines))
+        try await open(credentials, remember: true)
+    }
+    private func open(_ credentials: GatewayCredentials, remember: Bool) async throws {
+        let client = try CasitaAPI(credentials.address, token: credentials.token)
         let (catalog, gatewayMode) = try await client.catalog()
         try Task.checkCancellation()
+        if remember { try vault.save(credentials) }
+        hasSavedConnection = true
+        savedAddress = credentials.address
         session = UUID()
         api = client
         mode = gatewayMode
@@ -53,7 +68,30 @@ extension Catalog {
         busy = []
         error = nil
     }
-    func disconnect() {
+    func restoreSavedConnection() async {
+        guard api == nil, !connecting else { return }
+        connecting = true
+        defer { connecting = false }
+        do {
+            // Allow clearing an unreadable item from Settings as well.
+            hasSavedConnection = true
+            guard let saved = try vault.load() else {
+                hasSavedConnection = false
+                return
+            }
+            savedAddress = saved.address
+            try await open(saved, remember: false)
+        } catch {
+            if !Task.isCancelled {
+                self.error = "Could not reconnect to your saved gateway. Tap to retry or check Settings."
+            }
+        }
+    }
+    func disconnect() throws {
+        guard !connecting else { throw APIError("Connection in progress.") }
+        try vault.remove()
+        savedAddress = nil
+        hasSavedConnection = false
         session = UUID()
         api = nil
         home = .demo

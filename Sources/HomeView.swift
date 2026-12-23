@@ -52,8 +52,9 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment:.leading,spacing:20) {
                 header
+                if store.connecting { ProgressView("Connecting to gateway…").font(.footnote) }
                 if let error = store.error {
-                    Button { Task { await store.refresh() } } label: {
+                    Button { Task { if store.demo { await store.restoreSavedConnection() } else { await store.refresh() } } } label: {
                         Label(error,systemImage:"arrow.clockwise").font(.footnote).foregroundStyle(.red)
                     }
                 }
@@ -79,6 +80,9 @@ struct HomeView: View {
         }
         .sheet(isPresented:$chat) { ChatView(store:store).id(store.session) }
         .sheet(isPresented:$settings) { ConnectionView(store:store) }
+        .task(id:phase == .active) {
+            if phase == .active { await store.restoreSavedConnection() }
+        }
         .task(id:"\(store.session)-\(phase == .active)") {
             if phase == .active { await store.listen() }
         }

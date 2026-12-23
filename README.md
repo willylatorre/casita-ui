@@ -4,7 +4,7 @@ Light SwiftUI interface for [casita-be](https://github.com/willylatorre/casita-b
 
 ## Run on a Mac
 
-Install Xcode and XcodeGen. Run `xcodegen generate`, open `Casita.xcodeproj`, select the Casita scheme and choose an iPhone simulator. For a physical phone, select a development team and a unique bundle identifier. GitHub Actions builds the simulator target without signing, launches the demo, and uploads a dashboard screenshot.
+Install Xcode and XcodeGen. Run `xcodegen generate`, open `Casita.xcodeproj`, select the Casita scheme and choose an iPhone simulator. For a physical phone, select a development team and a unique bundle identifier. GitHub Actions builds the simulator target without signing, launches the demo, runs Keychain lifecycle tests, and uploads dashboard screenshots and build/test logs.
 
 ## Explore
 
@@ -16,7 +16,7 @@ Install Xcode and XcodeGen. Run `xcodegen generate`, open `Casita.xcodeproj`, se
 
 ## Connect
 
-Start the backend with DEVICE_MODE=simulator for the virtual household. Open Settings from Home and enter the gateway URL and your individual bearer token. Use http://localhost:3000 on the iOS simulator with a Mac-hosted gateway, or a private HTTPS endpoint on a phone. Unencrypted HTTP is limited to loopback and .local development hosts. The URL persists. The token stays in memory. Disconnect to restore the offline demo.
+Start the backend with DEVICE_MODE=simulator for the virtual household. Open Settings from Home and enter the gateway URL and your individual bearer token. Use http://localhost:3000 on the iOS simulator with a Mac-hosted gateway, or a private HTTPS endpoint on a phone. Unencrypted HTTP is limited to loopback and .local development hosts. After a successful connection, the gateway URL and token are stored together in the iOS Keychain (accessible while unlocked, device-only, no iCloud sync). Casita reconnects when launched or brought to the foreground without a current session. A failed restoration shows an explicit error and leaves the demo available. Use Settings → Forget gateway and return to demo to remove credentials. Each phone should use its own household token.
 
 ```mermaid
 flowchart LR

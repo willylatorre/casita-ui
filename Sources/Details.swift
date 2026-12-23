@@ -5,7 +5,8 @@ struct ConnectionView: View {
     let store: Household
     @Environment(\.dismiss) private var dismiss
     @AppStorage("showNerd") private var showNerd = false
-    @AppStorage("gatewayURL") private var address = "https://casa.adrianlatorre.com"
+    @AppStorage("gatewayURL") private var previousAddress = "https://casa.adrianlatorre.com"
+    @State private var address = ""
     @State private var token = ""
     @State private var busy = false
     @State private var issue: String?
@@ -24,20 +25,29 @@ struct ConnectionView: View {
                         busy = true
                         Task {
                             defer { busy = false }
-                            do { try await store.connect(address,token); dismiss() }
+                            do {
+                                try await store.connect(address,token)
+                                previousAddress = store.savedAddress ?? address
+                                token = ""
+                                dismiss()
+                            }
                             catch { issue = error.localizedDescription }
                         }
-                    }.disabled(busy || token.isEmpty)
-                    if !store.demo {
-                        Button("Return to demo",role:.destructive) { store.disconnect(); dismiss() }.disabled(busy)
+                    }.disabled(busy || store.connecting || token.isEmpty)
+                    if !store.demo || store.hasSavedConnection {
+                        Button("Forget gateway and return to demo",role:.destructive) {
+                            do { try store.disconnect(); token = ""; dismiss() }
+                            catch { issue = error.localizedDescription }
+                        }.disabled(busy || store.connecting)
                     }
                 } header: { Text("Gateway") } footer: {
-                    Text("Use HTTPS for remote access. Your token stays in memory for this session.")
+                    Text("Use HTTPS for remote access. Your token is saved in this iPhone's Keychain and never synced to another device.")
                 }
             }
             .navigationTitle("Settings").toolbar { Button("Done") { dismiss() }.disabled(busy) }
             .interactiveDismissDisabled(busy)
         }.tint(.pine)
+            .onAppear { address = store.savedAddress ?? previousAddress }
     }
 }
 struct DeviceSheet: View {
