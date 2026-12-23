@@ -8,7 +8,7 @@ Install Xcode and XcodeGen. Run `xcodegen generate`, open `Casita.xcodeproj`, se
 
 ## Explore
 
-- **Home** shows room readings and device states. Tap a room to filter, a switch for power, or the device name for details and favorites. The climate arc depicts a room reading over a 10–30 °C range. Its endpoints clamp visually while the number shows the measurement.
+- **Home** shows room readings and device states. Tap a room to filter, a switch for power, or the device name for details and favorites. All rooms shows the living room and bedroom readings side by side. Tap a temperature for trends.
 - **Rooms** opens a room on the dashboard. **Trends** switches between temperature and humidity with 24-hour and 7-day charts. Demo charts are synthetic.
 - **Routines** previews rules in the offline demo. Connect the backend simulator to execute daily UTC schedules and Celsius thresholds. This editor supports power actions only. Rules reset with the simulator.
 - **Nerd** is optional. Use the sliders button on Home and enable Nerd on this iPhone. The coffee counter records manual timestamps in app preferences, independent of gateway sessions. Hiding the tab leaves the log intact. It is a display preference, not an access restriction. No coffee machine commands or automatic telemetry are connected. The gateway panel loads diagnostics from /v1/status.

@@ -1,15 +1,15 @@
 import SwiftUI
 
 extension Color {
-    static let paper = Color(red:0.961,green:0.969,blue:0.953)
+    static let paper = Color(red:0.969,green:0.973,blue:0.965)
     static let ink = Color(red:0.104,green:0.145,blue:0.121)
     static let pine = Color(red:0.146,green:0.370,blue:0.270)
-    static let mint = Color(red:0.80,green:0.923,blue:0.824)
+    static let mint = Color(red:0.853,green:0.937,blue:0.863)
     static let quiet = Color(red:0.358,green:0.404,blue:0.371)
 }
 extension View {
     func panel(_ color: Color = .white) -> some View {
-        padding(18).background(color, in: RoundedRectangle(cornerRadius:26,style:.continuous))
+        padding(18).background(color, in: RoundedRectangle(cornerRadius:20,style:.continuous))
     }
 }
 enum SectionTab: String, CaseIterable {
@@ -37,15 +37,15 @@ struct HomeView: View {
     @State private var newRule = false
     @Environment(\.dynamicTypeSize) private var typeSize
     private var devices: [Device] {
-        let hasClimate = sensor != nil
+        let hasClimate = !sensors.isEmpty
         let visible = store.home.devices.filter { d in
             (!favoriteOnly || d.favorite == true) && (roomID == nil || d.roomId == roomID) &&
             (!["temperature","humidity","battery"].contains(d.kind) || favoriteOnly || roomID != nil || !hasClimate)
         }
         return visible.filter { $0.favorite == true } + visible.filter { $0.favorite != true }
     }
-    private var sensor: Device? {
-        store.temperatures.first { $0.roomId == roomID } ?? (roomID == nil ? store.temperatures.first : nil)
+    private var sensors: [Device] {
+        store.temperatures.filter { roomID == nil || $0.roomId == roomID }
     }
     var body: some View {
         ScrollView {
@@ -87,14 +87,8 @@ struct HomeView: View {
     }
     private var header: some View {
         HStack(spacing:10) {
-            if tab == .home {
-                ZStack {
-                    RoundedRectangle(cornerRadius:13).fill(Color.mint.gradient)
-                    Image(systemName:"house.fill").font(.system(size:19)).foregroundStyle(Color.pine)
-                }.frame(width:39,height:39).accessibilityHidden(true)
-            }
             Text(tab == .home ? "Casita" : tab.rawValue)
-                .font(.system(size:34,weight:.medium)).tracking(-1.4)
+                .font(.system(size:35,weight:.regular)).tracking(-1.4)
             Spacer()
             if tab == .routines && store.canAutomate {
                 Button { newRule = true } label: { Image(systemName:"plus").frame(width:46,height:46).background(Color.mint,in:Circle()) }
@@ -104,24 +98,31 @@ struct HomeView: View {
                     HStack(spacing:7) {
                         Circle().fill(store.error == nil ? Color.pine : Color.orange).frame(width:6,height:6)
                         Text(store.demo ? "Demo" : store.mode == "home-assistant" ? "Home" : "Simulator").font(.subheadline)
-                        Image(systemName:"slider.horizontal.3").font(.body)
-                    }.padding(.horizontal,15).frame(minHeight:44).background(.white,in:Capsule())
+                        Image(systemName:"slider.horizontal.3").font(.body).padding(.leading,10).foregroundStyle(Color.ink)
+                    }.foregroundStyle(Color.quiet).frame(minHeight:44)
                 }.accessibilityLabel("Gateway settings")
             }
         }
     }
     @ViewBuilder private var dashboard: some View {
         ScrollView(.horizontal,showsIndicators:false) {
-            HStack(spacing:8) {
+            HStack(spacing:23) {
                 roomButton(nil,"All rooms")
                 ForEach(store.home.rooms) { room in roomButton(room.id,room.name) }
             }
         }.scrollClipDisabled()
-        if let sensor {
-            ClimateCard(sensor:sensor,room:store.room(sensor.roomId),
-                        humidity:store.home.devices.first { $0.kind == "humidity" && $0.roomId == sensor.roomId }) {
-                sensorID = sensor.id; tab = .trends
-            }
+        if !sensors.isEmpty {
+            LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:16,alignment:.leading),
+                                    count:typeSize.isAccessibilitySize || sensors.count == 1 ? 1:2),spacing:22) {
+                ForEach(sensors) { sensor in
+                    ClimateCard(sensor:sensor,room:store.room(sensor.roomId),
+                                humidity:store.home.devices.first { $0.kind == "humidity" && $0.roomId == sensor.roomId }) {
+                        sensorID = sensor.id
+                        tab = .trends
+                    }
+                }
+            }.padding(.vertical,8)
+            Divider()
         }
         HStack {
             Text(favoriteOnly ? "Favorites" : "Devices").font(.title2.weight(.medium)).tracking(-0.5)
@@ -130,7 +131,7 @@ struct HomeView: View {
                 Label(favoriteOnly ? "Show all" : "Favorites",systemImage:favoriteOnly ? "square.grid.2x2":"star")
                     .font(.subheadline).foregroundStyle(Color.pine).frame(minHeight:44)
             }
-        }.padding(.bottom,-10)
+        }.padding(.top,-10).padding(.bottom,-10)
         if devices.isEmpty {
             ContentUnavailableView(favoriteOnly ? "No favorites here" : "No devices here",systemImage:"square.grid.2x2",
                                    description:Text(favoriteOnly ? "Tap the star in a device’s details to save it." : "Select another room."))
@@ -144,9 +145,11 @@ struct HomeView: View {
     }
     private func roomButton(_ id:String?,_ title:String) -> some View {
         Button { roomID = id } label: {
-            Text(title).font(.subheadline.weight(.medium)).padding(.horizontal,17).frame(minHeight:44)
-                .foregroundStyle(roomID == id ? Color.pine : Color.quiet)
-                .background(roomID == id ? Color.mint : Color.white,in:Capsule())
+            Text(title).font(.subheadline.weight(.medium)).frame(minHeight:44)
+                .foregroundStyle(roomID == id ? Color.ink : Color.quiet)
+                .overlay(alignment:.bottom) {
+                    if roomID == id { Capsule().fill(Color.pine).frame(height:2) }
+                }
         }.accessibilityAddTraits(roomID == id ? .isSelected : [])
     }
     private var rooms: some View {
@@ -182,11 +185,12 @@ struct HomeView: View {
                         Text(item.rawValue).font(.caption2.weight(.medium)).minimumScaleFactor(0.75).lineLimit(1)
                     }.frame(maxWidth:.infinity).padding(.vertical,10)
                         .foregroundStyle(tab == item ? Color.pine : Color.quiet)
-                        .background(tab == item ? Color.mint : Color.clear,in:Capsule())
+                        .fontWeight(tab == item ? .semibold : .regular)
+                        .contentShape(Rectangle())
                 }.accessibilityAddTraits(tab == item ? .isSelected : [])
             }
-        }.padding(6).background(.white,in:Capsule())
-            .shadow(color:.black.opacity(0.07),radius:14,y:4).padding(.horizontal,20).padding(.vertical,6)
+        }.padding(.horizontal,12).padding(.top,4).background(.regularMaterial)
+            .overlay(alignment:.top) { Divider() }
     }
 }
 struct DeviceTile: View {
@@ -195,20 +199,20 @@ struct DeviceTile: View {
     let open: () -> Void
     private var active: Bool { device.available && device.on == true }
     var body: some View {
-        VStack(alignment:.leading,spacing:18) {
+        VStack(alignment:.leading,spacing:12) {
             HStack {
-                Image(systemName:device.symbol).font(.system(size:24,weight:.regular))
+                Image(systemName:device.symbol).font(.system(size:22,weight:.light))
                     .foregroundStyle(active ? Color.pine : Color.ink)
-                    .frame(width:44,height:44).background(active ? Color.white.opacity(0.77) : Color.paper,in:Circle()).onTapGesture(perform:open)
+                    .frame(width:44,height:44,alignment:.leading).contentShape(Rectangle()).onTapGesture(perform:open)
                 Spacer()
                 if device.supportsPower {
                     Toggle(device.title,isOn:Binding(get:{active},set:{ on in Task { await store.update(device,["on":on]) } }))
                         .labelsHidden().tint(.pine).disabled(!device.available || store.busy.contains(device.id))
-                        .fixedSize()
+                        .fixedSize().frame(minWidth:54,minHeight:44)
                 } else { Image(systemName:"arrow.up.right").font(.footnote).foregroundStyle(Color.quiet).onTapGesture(perform:open) }
             }
             VStack(alignment:.leading,spacing:5) {
-                Text(device.title).font(.headline.weight(.medium)).lineLimit(2)
+                Text(device.title).font(.body.weight(.medium)).lineLimit(2)
                 Text(device.detail).font(.subheadline).foregroundStyle(active ? Color.pine : Color.quiet)
             }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle()).onTapGesture(perform:open)
         }
@@ -223,59 +227,18 @@ struct ClimateCard: View {
     let open: () -> Void
     var body: some View {
         Button(action:open) {
-            VStack(spacing:0) {
-                HStack {
-                    VStack(alignment:.leading,spacing:4) {
-                        Text("Indoor climate").font(.headline.weight(.medium))
-                        Text(room).font(.subheadline).foregroundStyle(Color.quiet)
-                    }
-                    Spacer()
-                    Image(systemName:"arrow.up.right").frame(width:38,height:38).background(Color.paper,in:Circle())
+            VStack(alignment:.leading,spacing:7) {
+                HStack(spacing:6) {
+                    Text(room).font(.subheadline)
+                    Image(systemName:"arrow.up.right").font(.caption2)
+                }.foregroundStyle(Color.quiet)
+                Text(sensor.detail).font(.system(size:48,weight:.light)).tracking(-2)
+                    .minimumScaleFactor(0.5).lineLimit(1)
+                if let humidity {
+                    Label(humidity.detail + " humidity",systemImage:"drop")
+                        .font(.footnote).foregroundStyle(Color.pine)
                 }
-                ZStack(alignment:.bottom) {
-                    TemperatureArc(value:sensor.available ? sensor.value:nil, fahrenheit:sensor.unit == "°F")
-                        .aspectRatio(2,contentMode:.fit)
-                    VStack(spacing:4) {
-                        Text(sensor.detail).font(.system(size:48,weight:.medium)).tracking(-2)
-                            .minimumScaleFactor(0.6).lineLimit(1).monospacedDigit()
-                        if let humidity {
-                            Label(humidity.detail + " humidity",systemImage:"drop").font(.subheadline).foregroundStyle(Color.quiet)
-                        }
-                    }.padding(.bottom,2)
-                }.padding(.top,18)
-            }.padding(21).padding(.bottom,6)
-                .background(LinearGradient(colors:[.white,Color(red:0.944,green:0.985,blue:0.943)],startPoint:.top,endPoint:.bottom),in:RoundedRectangle(cornerRadius:30))
-        }
-    }
-}
-struct TemperatureArc: View {
-    let value: Double?
-    let fahrenheit: Bool
-    var body: some View {
-        Canvas { context,size in
-            let radius = min(size.width/2,size.height)-4
-            let origin = CGPoint(x:size.width/2,y:size.height)
-            let celsius = fahrenheit ? ((value ?? 32)-32)*5/9 : (value ?? 0)
-            let progress = max(0,min(1,(celsius-10)/20))
-            for index in 0...100 {
-                let fraction = Double(index)/100
-                let angle = Double.pi * (1+fraction)
-                func point(_ r:CGFloat) -> CGPoint {
-                    CGPoint(x:origin.x+CGFloat(cos(angle))*r,y:origin.y+CGFloat(sin(angle))*r)
-                }
-                var line = Path()
-                line.move(to:point(radius - (index.isMultiple(of:10) ? 29:21)))
-                line.addLine(to:point(radius))
-                let active = value != nil && fraction <= progress
-                let hue = active ? Color.pine.opacity(0.36+0.64*fraction) : Color.ink.opacity(0.13)
-                context.stroke(line,with:.color(hue),style:StrokeStyle(lineWidth:2.1,lineCap:.round))
-            }
-            if value != nil {
-                let angle = Double.pi * (1+progress)
-                let p = CGPoint(x:origin.x + CGFloat(cos(angle))*(radius-11),y:origin.y + CGFloat(sin(angle))*(radius-11))
-                context.fill(Path(ellipseIn:CGRect(x:p.x-9,y:p.y-9,width:18,height:18)),with:.color(.white))
-                context.fill(Path(ellipseIn:CGRect(x:p.x-6,y:p.y-6,width:12,height:12)),with:.color(.pine))
-            }
-        }.accessibilityHidden(true)
+            }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
+        }.accessibilityHint("Show temperature trends")
     }
 }
