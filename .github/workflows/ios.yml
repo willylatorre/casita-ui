@@ -1,0 +1,30 @@
+name: iOS
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Build SwiftUI for iPhone
+        run: |
+          set -o pipefail
+          xcodebuild -scheme Casita -project Casita.xcodeproj -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tee build.log
+      - name: Launch offline demo and capture dashboard
+        run: |
+          set -eu
+          ID=$(xcrun simctl list devices available -j | python3 -c 'import sys,json; print(next(d["udid"] for group in json.load(sys.stdin)["devices"].values() for d in group if d["name"].startswith("iPhone") and "SE" not in d["name"]))')
+          xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" build/Build/Products/Debug-iphonesimulator/Casita.app
+          xcrun simctl launch "$ID" com.casita.home
+          sleep 6
+          xcrun simctl io "$ID" screenshot Casita.png
+          xcrun simctl spawn "$ID" launchctl list | grep com.casita.home
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Casita-iPhone
+          path: Casita.png

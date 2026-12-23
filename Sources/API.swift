@@ -1,46 +1,122 @@
 import Foundation
 
-struct Device: Codable, Identifiable, Equatable {
-    let id: String
-    let name: String
-    let kind: String
-    let available: Bool
-    let on: Bool
-    let brightness: Int?
+struct Room: Codable, Identifiable { let id, name: String }
+struct Catalog: Decodable {
+    var rooms: [Room]
+    var devices: [Device]
 }
-struct DeviceResponse: Decodable { let devices: [Device] }
-struct LightCommand: Encodable { let on: Bool; let brightness: Int? }
-enum APIError: LocalizedError {
-    case invalidURL, invalidResponse, status(Int)
-    var errorDescription: String? {
-        switch self {
-        case .invalidURL: return "Enter a valid HTTPS or local gateway URL."
-        case .invalidResponse: return "Invalid gateway response."
-        case .status(let code): return "Gateway returned HTTP \(code)."
+struct Device: Codable, Identifiable, Equatable {
+    let id, name, kind: String
+    var available: Bool
+    var on: Bool?
+    var brightness: Int?
+    var value: Double?
+    var unit, displayName, roomId: String?
+    var favorite: Bool?
+    var capabilities: [String]?
+    var simulated: Bool?
+    var playing: Bool?
+    var status: String?
+    var remainingMinutes: Int?
+    var targetC: Double?
+    var mode, fan, color: String?
+    var motion: Bool?
+    var lastRingAt: Double?
+
+    var title: String { displayName ?? name }
+    var supportsPower: Bool { capabilities?.contains("power") == true && on != nil }
+    var symbol: String {
+        switch kind {
+        case "light": return "lamp.floor"
+        case "switch": return "powerplug"
+        case "temperature": return "thermometer.medium"
+        case "humidity": return "drop"
+        case "media": return id.contains("apple") ? "appletv" : "tv"
+        case "climate": return "air.conditioner.horizontal"
+        case "camera": return "web.camera"
+        case "doorbell": return "bell"
+        case "laundry": return "washer"
+        case "battery": return "battery.75percent"
+        default: return "square.grid.2x2"
         }
     }
+    var detail: String {
+        if !available { return "Offline" }
+        if let value { return value.formatted(.number.precision(.fractionLength(0...1))) + (unit ?? "") }
+        if kind == "doorbell" { return motion == true ? "Motion detected" : "No motion" }
+        if kind == "laundry" { return status == "running" ? "\(remainingMinutes ?? 0) min left" : status?.capitalized ?? "Idle" }
+        if on == false { return "Off" }
+        if let brightness { return "\(brightness)%" }
+        if let targetC { return "\(Int(targetC))°C" }
+        if playing == true { return "Playing" }
+        return on == true ? "On" : "Online"
+    }
+}
+struct Reading: Decodable, Identifiable {
+    let at, value: Double
+    let unit: String?
+    var id: String { "\(at)-\(unit ?? "")" }
+    var date: Date { Date(timeIntervalSince1970: at / 1000) }
+}
+struct Rule: Codable, Identifiable {
+    struct Trigger: Codable {
+        var type: String
+        var hour, minute: Int?
+        var sensorId: String?
+        var aboveC: Double?
+    }
+    struct Action: Codable { var type = "power"; var on: Bool }
+    var id, name: String
+    var enabled: Bool
+    var trigger: Trigger
+    var targetId: String
+    var action: Action
+    enum CodingKeys: String, CodingKey { case id, name, enabled, trigger, targetId, action }
 }
 struct CasitaAPI {
-    let baseURL: URL
+    let base: URL
     let token: String
-    private func request(_ path: String, method: String = "GET", body: Data? = nil) async throws -> Data {
-        let url = baseURL.appendingPathComponent(path)
-        var request = URLRequest(url: url)
-        request.httpMethod = method
-        request.timeoutInterval = 10
-        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = body
+    init(_ address: String, token: String) throws {
+        guard let url = URL(string: address), let host = url.host, !host.isEmpty,
+              url.scheme == "https" || (url.scheme == "http" && (host.hasSuffix(".local") || ["localhost","127.0.0.1"].contains(host))),
+              url.user == nil, url.password == nil, url.query == nil, url.fragment == nil,
+              !token.isEmpty else { throw APIError("Check the gateway address and access token.") }
+        base = url
+        self.token = token
+    }
+    func request(_ path: String, method: String = "GET", body: [String: Any]? = nil, query: [URLQueryItem] = []) -> URLRequest {
+        var url = base.appendingPathComponent("v1").appendingPathComponent(path)
+        if !query.isEmpty { url.append(queryItems: query) }
+        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
+        req.httpMethod = method
+        req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        if let body {
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        }
+        return req
+    }
+    func send(_ request: URLRequest) async throws -> Data {
         let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse }
-        guard (200..<300).contains(http.statusCode) else { throw APIError.status(http.statusCode) }
+        guard let http = response as? HTTPURLResponse else { throw APIError("Invalid gateway response.") }
+        guard (200..<300).contains(http.statusCode) else {
+            let message = (try? JSONDecoder().decode([String:String].self, from: data))?["error"]
+            throw APIError(message ?? "Gateway returned \(http.statusCode).")
+        }
         return data
     }
-    func devices() async throws -> [Device] {
-        try JSONDecoder().decode(DeviceResponse.self, from: await request("v1/devices")).devices
+    func get<T: Decodable>(_ path: String, query: [URLQueryItem] = []) async throws -> T {
+        try JSONDecoder().decode(T.self, from: await send(request(path, query: query)))
     }
-    func control(_ device: Device, on: Bool, brightness: Int? = nil) async throws {
-        _ = try await request("v1/devices/\(device.id)/control", method: "POST",
-                              body: JSONEncoder().encode(LightCommand(on: on, brightness: brightness)))
+    func catalog() async throws -> (Catalog, String) {
+        struct Status: Decodable { let mode: String }
+        let status: Status = try await get("status")
+        let home: Catalog = try await get("home")
+        return (home, status.mode)
     }
+}
+struct APIError: LocalizedError {
+    let message: String
+    init(_ message: String) { self.message = message }
+    var errorDescription: String? { message }
 }

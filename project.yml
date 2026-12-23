@@ -17,6 +17,17 @@ targets:
       properties:
         CFBundleDisplayName: Casita
         UILaunchScreen: {}
+        UIUserInterfaceStyle: Light
+        CFBundleShortVersionString: "0.5.0"
+        CFBundleVersion: "1"
         NSLocalNetworkUsageDescription: Casita connects to your home automation gateway.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+
+schemes:
+  Casita:
+    build:
+      targets:
+        Casita: all
+    run:
+      config: Debug
