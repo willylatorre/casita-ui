@@ -27,7 +27,7 @@ jobs:
           xcrun simctl io "$ID" screenshot Casita.png
           xcrun simctl spawn "$ID" launchctl list | grep com.casita.home
           xcrun simctl spawn "$ID" defaults write com.casita.home showNerd -bool YES
-          for tab in Rooms Trends Nerd Manage; do
+          for tab in Rooms Trends Wifi Nerd Manage; do
             SIMCTL_CHILD_CASITA_PREVIEW_TAB="$tab" xcrun simctl launch --terminate-running-process "$ID" com.casita.home
             sleep 3
             xcrun simctl io "$ID" screenshot "$tab.png"
@@ -45,3 +45,4 @@ jobs:
             *.png
             build.log
             test.log
+

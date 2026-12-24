@@ -28,3 +28,12 @@ flowchart LR
 ```
 
 The dashboard uses the gateway's capability catalog. Only the simulator exposes the additional media and color actions. Camera tiles show availability. Video streaming, push notifications, TestFlight distribution and hardware validation remain future work.
+
+
+## Wifi tab
+
+Wifi has a shared household tab, with a local demo when disconnected and authenticated Tractive snapshots when connected to the updated gateway. The tab shows battery, activity goal, sleep/rest, coarse home/away and power-saving status. Collar LED and live tracking are separate explicit controls; unavailable switches are disabled. The state is refreshed while the tab is open, and an accepted command is not physical confirmation. Live tracker outages never use fake values. While still in simulator mode, both the data and controls are virtual.
+
+Tap the profile image to choose Wifi's photo from Photos. A resized JPEG is stored only in this iPhone's app storage, excluded from backups, and removable. The repository and gateway receive no photo. The iOS workflow captures a Wifi tab screenshot alongside the other tabs.
+
+See [Tractive setup and optional walk automations](https://github.com/willylatorre/casita-be/blob/main/docs/tractive.md) for the real tracker mapping and Home Assistant routines. Those rules are activated on the Pi after verifying the tracker. Precise coordinates are not part of the Casita API.

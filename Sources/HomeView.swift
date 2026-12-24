@@ -13,13 +13,14 @@ extension View {
     }
 }
 enum SectionTab: String, CaseIterable {
-    case home = "Home", rooms = "Rooms", trends = "Trends", routines = "Routines", nerd = "Nerd"
+    case home = "Home", rooms = "Rooms", trends = "Trends", routines = "Routines", wifi = "Wifi", nerd = "Nerd"
     var symbol: String {
         switch self {
         case .home: return "house"
         case .rooms: return "square.grid.2x2"
         case .trends: return "chart.xyaxis.line"
         case .routines: return "bolt"
+        case .wifi: return "pawprint"
         case .nerd: return "eyeglasses"
         }
     }
@@ -65,6 +66,7 @@ struct HomeView: View {
                 case .rooms: rooms
                 case .trends: TrendsView(store:store, sensorID:$sensorID)
                 case .routines: RoutinesView(store:store, adding:$newRule)
+                case .wifi: WifiView(store:store).id(store.session)
                 }
             }
             .padding(.horizontal,20).padding(.top,14).padding(.bottom,20)
@@ -264,3 +266,4 @@ struct ClimateCard: View {
         }.accessibilityHint("Show temperature trends")
     }
 }
+
